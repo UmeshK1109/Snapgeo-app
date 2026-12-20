@@ -1,0 +1,9 @@
+{
+  "name": "SnapGeo GPS Photo Stamp",
+  "short_name": "SnapGeo",
+  "start_url": "/Snapgeo-app/",
+  "scope": "/Snapgeo-app/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}
