@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <title>SnapGeo — Fast GPS Photo Stamp</title>
+  <style>
+    /* =====================================================================
+       SNAPGEO — ZERO-AD, ULTRA-FAST CSS (No external frameworks for 0ms lag)
+       ===================================================================== */
+    :root {
+      --bg: #000000;
+      --surface: rgba(18, 18, 22, 0.88);
+      --surface-solid: #141418;
+      --surface-elevated: #1e1e24;
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #ffffff;
+      --text-muted: rgba(255, 255, 255, 0.72);
+      --accent: #22c55e;       /* GPS Locked Green */
+      --accent-warn: #f59e0b;  /* GPS Searching Yellow */
+      --accent-err: #ef4444;   /* GPS Off Red */
+      --brand: #38bdf8;        /* Pro Blue */
+      --radius: 14px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+    }
+
+    /* Main Camera Container */
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      height: 100vh;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Full-Screen Live Video Feed */
+    #cameraVideo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #0a0a0c;
+      z-index: 1;
+    }
+
+    /* Mirror video only when front camera is active */
+    #cameraVideo.mirrored {
+      transform: scaleX(-1);
+    }
+
+    /* Shutter Flash Effect */
+    #flashOverlay {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 50;
+      transition: opacity 0.12s ease-out;
+    }
+    #flashOverlay.active {
+      opacity: 0.85;
+    }
+
+    /* Camera Permission Fallback */
+    #cameraFallback {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      background: radial-gradient(circle at center, #1a1d24 0%, #090a0d 100%);
+    }
+    #cameraFallback.visible {
+      display: flex;
+    }
+    .fallback-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+    }
+    .fallback-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .fallback-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      max-width: 280px;
+      margin-bottom: 20px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #052e16;
+      border: none;
+      padding: 12px 22px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.25);
+    }
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    /* =====================================================================
+       TOP BAR (Translucent, Minimal)
+       ===================================================================== */
+    .top-bar {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) 14px 12px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 100%);
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.15s;
+    }
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+    .icon-btn.active {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: var(--accent-warn);
+      color: var(--accent-warn);
+    }
+    .icon-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* GPS Status Pill */
+    .gps-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+    }
+    .gps-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-warn);
+      box-shadow: 0 0 8px var(--accent-warn);
+    }
+    .gps-pill.locked .gps-dot {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+    .gps-pill.error .gps-dot {
+      background: var(--accent-err);
+      box-shadow: 0 0 8px var(--accent-err);
+    }
+    .gps-pill.searching .gps-dot {
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    /* =====================================================================
+       BOTTOM AREA: LIVE WATERMARK OVERLAY + SHUTTER CONTROLS
+       ===================================================================== */
+    .bottom-area {
+      position: relative;
+      z-index: 10;
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 12px 14px max(18px, env(safe-area-inset-bottom));
+      background: linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.45) 65%, rgba(0,0,0,0) 100%);
+    }
+
+    /* Live Watermark Card (Matches Canvas Output) */
+    .watermark-card {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      padding: 10px;
+      border-radius: var(--radius);
+      background: rgba(12, 14, 18, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Mini Map Thumbnail */
+    .wm-map-wrap {
+      width: 72px;
+      min-width: 72px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #1a222d;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .wm-map-wrap.hidden {
+      display: none;
+    }
+    #miniMapImg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+    #miniMapImg.loaded {
+      display: block;
+    }
+    .wm-map-pin {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .wm-map-fallback {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 9px;
+      font-weight: 600;
+      gap: 3px;
+    }
+
+    /* Watermark Text Info */
+    .wm-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+    }
+    .wm-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .wm-city {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wm-brand {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      padding: 1px 5px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .wm-address {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.85);
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .wm-meta {
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.72);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wm-note {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--brand);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: none;
+    }
+    .wm-note.visible {
+      display: block;
+    }
+
+    /* Controls Row: Gallery | Shutter | Flip */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 4px 10px 6px;
+    }
+
+    .gallery-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #fff;
+      position: relative;
+    }
+    .gallery-btn:active {
+      transform: scale(0.92);
+    }
+    .gallery-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .gallery-badge {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      background: var(--accent);
+      color: #052e16;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 6px;
+      display: none;
+    }
+    .gallery-badge.visible {
+      display: block;
+    }
+
+    /* Big Tactile Shutter Button */
+    .shutter-btn {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      border: 4px solid #ffffff;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease;
+    }
+    .shutter-btn:active {
+      transform: scale(0.92);
+    }
+    .shutter-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: background 0.12s;
+    }
+    .shutter-btn:active .shutter-inner {
+      background: #e2e8f0;
+    }
+
+    .flip-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .flip-btn:active {
+      transform: scale(0.92) rotate(25deg);
+    }
+
+    /* Toast Notification (Replaces alert) */
+    #toast {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 100;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* =====================================================================
+       MODALS (Settings & Session Gallery)
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 85dvh;
+      background: var(--surface-solid);
+      border-top-left-radius: 22px;
+      border-top-right-radius: 22px;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideUp 0.22s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .modal-close {
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: #fff;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-body {
+      padding: 16px 18px max(24px, env(safe-area-inset-bottom));
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Plan Card */
+    .plan-card {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.16) 0%, rgba(56, 189, 248, 0.12) 100%);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .plan-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .plan-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+    .plan-badge {
+      background: var(--accent);
+      color: #052e16;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Setting Groups */
+    .setting-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .setting-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+    }
+
+    .radio-option {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .radio-option input {
+      accent-color: var(--accent);
+      width: 18px;
+      height: 18px;
+    }
+    .radio-text-main {
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .radio-text-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: #fff;
+      font-size: 14px;
+      font-family: var(--font);
+      outline: none;
+      user-select: text;
+    }
+    .text-input:focus, .select-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Gallery Grid */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .gallery-item {
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+    .gallery-item img {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      display: block;
+    }
+    .gallery-item-footer {
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .dl-link {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+      font-size: 11px;
+    }
+    .empty-gallery {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* Hidden Offscreen Canvas for Compositing */
+    #captureCanvas {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Live Camera Feed -->
+    <video id="cameraVideo" autoplay playsinline muted></video>
+    <div id="flashOverlay"></div>
+
+    <!-- Graceful Fallback if Camera Permission is Denied -->
+    <div id="cameraFallback">
+      <div class="fallback-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+          <line x1="2" y1="2" x2="22" y2="22"/>
+        </svg>
+      </div>
+      <div class="fallback-title">Camera Access Needed</div>
+      <div class="fallback-desc" id="fallbackReason">
+        Allow camera permission to capture instant GPS-stamped photos. Works best over HTTPS or in Spck Code Editor.
+      </div>
+      <button class="btn-primary" id="retryCameraBtn">Enable Camera</button>
+    </div>
+
+    <!-- Top Translucent Bar -->
+    <header class="top-bar">
+      <button class="icon-btn" id="flashBtn" title="Toggle Flash" aria-label="Toggle Flash">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+        </svg>
+      </button>
+
+      <div class="gps-pill searching" id="gpsPill" title="Tap to refresh GPS">
+        <span class="gps-dot"></span>
+        <span id="gpsStatusText">GPS: Searching...</span>
+      </div>
+
+      <button class="icon-btn" id="settingsBtn" title="Settings & Plan" aria-label="Settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Toast Feedback -->
+    <div id="toast">Photo saved!</div>
+
+    <!-- Bottom Watermark + Shutter Controls -->
+    <section class="bottom-area">
+      <!-- Live GPS Watermark Overlay -->
+      <div class="watermark-card" id="watermarkCard">
+        <div class="wm-map-wrap" id="wmMapWrap">
+          <img id="miniMapImg" alt="Map preview" crossorigin="anonymous" />
+          <div class="wm-map-fallback" id="miniMapFallback">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+            <span>MAP</span>
+          </div>
+          <div class="wm-map-pin" id="miniMapPin" style="display:none;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#ef4444" stroke="#ffffff" stroke-width="2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+              <circle cx="12" cy="10" r="3" fill="#fff"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="wm-info">
+          <div class="wm-title-row">
+            <div class="wm-city" id="wmCity">Locating area...</div>
+            <span class="wm-brand">SnapGeo</span>
+          </div>
+          <div class="wm-address" id="wmAddress">Waiting for GPS signal...</div>
+          <div class="wm-meta" id="wmCoords">Lat: --.------° | Lon: --.------°</div>
+          <div class="wm-meta" id="wmDateTime">--</div>
+          <div class="wm-note" id="wmNote"></div>
+        </div>
+      </div>
+
+      <!-- Camera Action Row -->
+      <div class="controls-row">
+        <button class="gallery-btn" id="galleryBtn" title="Session Gallery" aria-label="Open Gallery">
+          <svg id="galleryIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+          <img id="galleryThumb" alt="Last photo" style="display:none;" />
+          <span class="gallery-badge" id="galleryBadge">0</span>
+        </button>
+
+        <button class="shutter-btn" id="shutterBtn" title="Capture GPS Photo" aria-label="Capture Photo">
+          <div class="shutter-inner"></div>
+        </button>
+
+        <button class="flip-btn" id="flipBtn" title="Flip Camera" aria-label="Flip Camera">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 4v6h-6"/>
+            <path d="M1 20v-6h6"/>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Settings & Plan Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">Settings & Plan</div>
+        <button class="modal-close" data-close="settingsModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="plan-card">
+          <div>
+            <div class="plan-name">
+              <span style="color:var(--accent);">●</span> ₹1/day Pro • Active
+            </div>
+            <div class="plan-sub">Zero Ads • Instant Start • Offline Ready</div>
+          </div>
+          <span class="plan-badge">PRO</span>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-label">Stamp Style</div>
+          <label class="radio-option">
+            <input type="radio" name="stampStyle" value="full" checked />
+            <div>
+              <div class="radio-text-main">Full (Map + Address + Time)</div>
+              <div class="radio-text-sub">Shows mini OpenStreetMap tile when online</div>
+            </div>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="stampStyle" value="fast" />
+            <div>
+              <div class="radio-text-main">Fast (Address + Time only)</div>
+              <div class="radio-text-sub">Ultra-fast, best for offline site proof</div>
+            </div>
+          </label>
+        </div>
+
+        <div class="setting-group">
+          <label class="setting-label" for="customNoteInput">Custom Note (Site / Vendor Proof)</label>
+          <input
+            type="text"
+            id="customNoteInput"
+            class="text-input"
+            placeholder="e.g. Site A • Gate Check-in"
+            maxlength="48"
+          />
+        </div>
+
+        <div class="setting-group">
+          <label class="setting-label" for="qualitySelect">Save Quality</label>
+          <select id="qualitySelect" class="select-input">
+            <option value="0.92">High (Best clarity • Recommended)</option>
+            <option value="0.72">Medium (Smaller file size • Fast share)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Session Gallery Modal -->
+  <div class="modal-backdrop" id="galleryModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">Session Photos (<span id="galleryCountTitle">0</span>)</div>
+        <button class="modal-close" data-close="galleryModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="galleryBody">
+        <div class="empty-gallery">No photos captured yet in this session. Tap the shutter button to stamp your first GPS photo!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offscreen Canvas for Instant JPEG Watermarking -->
+  <canvas id="captureCanvas"></canvas>
+
+  <script>
+    /**
+     * SnapGeo — Fast, Zero-Ad GPS Photo Camera Web App
+     * Pure Vanilla JS for instant startup on Android browsers & Spck Code Editor.
+     */
+    (function () {
+      'use strict';
+
+      // ---------- DOM References ----------
+      const video = document.getElementById('cameraVideo');
+      const flashOverlay = document.getElementById('flashOverlay');
+      const cameraFallback = document.getElementById('cameraFallback');
+      const fallbackReason = document.getElementById('fallbackReason');
+      const retryCameraBtn = document.getElementById('retryCameraBtn');
+
+      const flashBtn = document.getElementById('flashBtn');
+      const gpsPill = document.getElementById('gpsPill');
+      const gpsStatusText = document.getElementById('gpsStatusText');
+      const settingsBtn = document.getElementById('settingsBtn');
+
+      const wmMapWrap = document.getElementById('wmMapWrap');
+      const miniMapImg = document.getElementById('miniMapImg');
+      const miniMapFallback = document.getElementById('miniMapFallback');
+      const miniMapPin = document.getElementById('miniMapPin');
+      const wmCity = document.getElementById('wmCity');
+      const wmAddress = document.getElementById('wmAddress');
+      const wmCoords = document.getElementById('wmCoords');
+      const wmDateTime = document.getElementById('wmDateTime');
+      const wmNote = document.getElementById('wmNote');
+
+      const galleryBtn = document.getElementById('galleryBtn');
+      const galleryIcon = document.getElementById('galleryIcon');
+      const galleryThumb = document.getElementById('galleryThumb');
+      const galleryBadge = document.getElementById('galleryBadge');
+      const shutterBtn = document.getElementById('shutterBtn');
+      const flipBtn = document.getElementById('flipBtn');
+
+      const settingsModal = document.getElementById('settingsModal');
+      const galleryModal = document.getElementById('galleryModal');
+      const galleryBody = document.getElementById('galleryBody');
+      const galleryCountTitle = document.getElementById('galleryCountTitle');
+      const customNoteInput = document.getElementById('customNoteInput');
+      const qualitySelect = document.getElementById('qualitySelect');
+      const captureCanvas = document.getElementById('captureCanvas');
+      const toast = document.getElementById('toast');
+
+      // ---------- App State ----------
+      const state = {
+        stream: null,
+        facingMode: 'environment', // Default rear camera
+        torchOn: false,
+        torchSupported: false,
+        stampStyle: localStorage.getItem('snapgeo_style') || 'full',
+        customNote: localStorage.getItem('snapgeo_note') || '',
+        quality: parseFloat(localStorage.getItem('snapgeo_quality') || '0.92'),
+        lat: null,
+        lon: null,
+        accuracy: null,
+        city: 'Locating area...',
+        address: 'Waiting for GPS signal...',
+        lastGeocodeLat: null,
+        lastGeocodeLon: null,
+        lastGeocodeTime: 0,
+        mapTileLoaded: false,
+        watchId: null,
+        photos: [] // { url, filename, time }
+      };
+
+      // ---------- Helper: Toast Message ----------
+      let toastTimer = null;
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+      }
+
+      // ---------- Helper: Format Live Date/Time (IST / Local) ----------
+      function getFormattedDateTime() {
+        const now = new Date();
+        try {
+          return now.toLocaleString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true
+          });
+        } catch (e) {
+          return now.toLocaleString();
+        }
+      }
+
+      function updateClock() {
+        wmDateTime.textContent = getFormattedDateTime();
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      // ---------- Settings Sync ----------
+      function applySettingsUI() {
+        // Stamp Style
+        const radios = document.querySelectorAll('input[name="stampStyle"]');
+        radios.forEach((r) => {
+          r.checked = r.value === state.stampStyle;
+        });
+        wmMapWrap.classList.toggle('hidden', state.stampStyle === 'fast');
+
+        // Custom Note
+        customNoteInput.value = state.customNote;
+        if (state.customNote.trim()) {
+          wmNote.textContent = 'Note: ' + state.customNote.trim();
+          wmNote.classList.add('visible');
+        } else {
+          wmNote.classList.remove('visible');
+        }
+
+        // Quality
+        qualitySelect.value = state.quality.toFixed(2);
+      }
+
+      document.querySelectorAll('input[name="stampStyle"]').forEach((radio) => {
+        radio.addEventListener('change', (e) => {
+          state.stampStyle = e.target.value;
+          localStorage.setItem('snapgeo_style', state.stampStyle);
+          applySettingsUI();
+          if (state.stampStyle === 'full' && state.lat !== null) {
+            updateMiniMapTile(state.lat, state.lon);
+          }
+        });
+      });
+
+      customNoteInput.addEventListener('input', (e) => {
+        state.customNote = e.target.value;
+        localStorage.setItem('snapgeo_note', state.customNote);
+        applySettingsUI();
+      });
+
+      qualitySelect.addEventListener('change', (e) => {
+        state.quality = parseFloat(e.target.value);
+        localStorage.setItem('snapgeo_quality', String(state.quality));
+      });
+
+      // ---------- Camera Initialization ----------
+      async function startCamera() {
+        if (state.stream) {
+          state.stream.getTracks().forEach((t) => t.stop());
+          state.stream = null;
+        }
+        state.torchOn = false;
+        state.torchSupported = false;
+        flashBtn.classList.remove('active');
+        flashBtn.disabled = true;
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          cameraFallback.classList.add('visible');
+          fallbackReason.textContent = 'Camera API not supported in this browser or context. Open via HTTPS or Spck Code Editor.';
+          return;
+        }
+
+        try {
+          const constraints = {
+            audio: false,
+            video: {
+              facingMode: { ideal: state.facingMode },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
+            }
+          };
+
+          state.stream = await navigator.mediaDevices.getUserMedia(constraints);
+          video.srcObject = state.stream;
+          video.classList.toggle('mirrored', state.facingMode === 'user');
+          cameraFallback.classList.remove('visible');
+
+          // Detect Torch / Flash support
+          const track = state.stream.getVideoTracks()[0];
+          if (track && typeof track.getCapabilities === 'function') {
+            const caps = track.getCapabilities();
+            if (caps && caps.torch) {
+              state.torchSupported = true;
+              flashBtn.disabled = false;
+            }
+          }
+        } catch (err) {
+          cameraFallback.classList.add('visible');
+          if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            fallbackReason.textContent = 'Camera permission was denied. Please allow camera access in your browser settings and tap Retry.';
+          } else {
+            fallbackReason.textContent = 'Could not start camera: ' + (err.message || err.name);
+          }
+        }
+      }
+
+      retryCameraBtn.addEventListener('click', startCamera);
+
+      flipBtn.addEventListener('click', () => {
+        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        startCamera();
+      });
+
+      flashBtn.addEventListener('click', async () => {
+        if (!state.stream || !state.torchSupported) {
+          showToast('Flash not supported on this camera');
+          return;
+        }
+        const track = state.stream.getVideoTracks()[0];
+        try {
+          state.torchOn = !state.torchOn;
+          await track.applyConstraints({ advanced: [{ torch: state.torchOn }] });
+          flashBtn.classList.toggle('active', state.torchOn);
+          showToast(state.torchOn ? 'Flash ON' : 'Flash OFF');
+        } catch (e) {
+          state.torchOn = false;
+          flashBtn.classList.remove('active');
+          showToast('Flash toggle unavailable');
+        }
+      });
+
+      // ---------- OpenStreetMap Tile Helper (Slippy Map) ----------
+      function latLonToTile(lat, lon, zoom) {
+        const x = Math.floor(((lon + 180) / 360) * Math.pow(2, zoom));
+        const y = Math.floor(
+          ((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) *
+            Math.pow(2, zoom)
+        );
+        return { x, y };
+      }
+
+      function updateMiniMapTile(lat, lon) {
+        if (state.stampStyle !== 'full' || !navigator.onLine) return;
+        const zoom = 15;
+        const { x, y } = latLonToTile(lat, lon, zoom);
+        const url = `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`;
+
+        if (miniMapImg.dataset.currentUrl === url) return;
+        miniMapImg.dataset.currentUrl = url;
+        state.mapTileLoaded = false;
+
+        miniMapImg.onload = () => {
+          state.mapTileLoaded = true;
+          miniMapImg.classList.add('loaded');
+          miniMapFallback.style.display = 'none';
+          miniMapPin.style.display = 'flex';
+        };
+        miniMapImg.onerror = () => {
+          state.mapTileLoaded = false;
+          miniMapImg.classList.remove('loaded');
+          miniMapFallback.style.display = 'flex';
+          miniMapPin.style.display = 'none';
+        };
+        miniMapImg.src = url;
+      }
+
+      // ---------- Reverse Geocoding (Free Nominatim API + Caching) ----------
+      function loadCachedAddress() {
+        try {
+          const cached = JSON.parse(localStorage.getItem('snapgeo_last_addr') || 'null');
+          if (cached && cached.city && cached.address) {
+            state.city = cached.city;
+            state.address = cached.address;
+            wmCity.textContent = cached.city;
+            wmAddress.textContent = cached.address;
+          }
+        } catch (e) {}
+      }
+
+      async function reverseGeocode(lat, lon) {
+        if (!navigator.onLine) {
+          if (state.city === 'Locating area...') {
+            state.city = 'Offline GPS Mode';
+            state.address = 'Coordinates locked locally';
+            wmCity.textContent = state.city;
+            wmAddress.textContent = state.address;
+          }
+          return;
+        }
+
+        // Throttle geocoding: only fetch if moved > ~35m or > 25 seconds passed
+        const now = Date.now();
+        if (
+          state.lastGeocodeLat !== null &&
+          Math.abs(lat - state.lastGeocodeLat) < 0.0003 &&
+          Math.abs(lon - state.lastGeocodeLon) < 0.0003 &&
+          now - state.lastGeocodeTime < 25000
+        ) {
+          return;
+        }
+
+        state.lastGeocodeLat = lat;
+        state.lastGeocodeLon = lon;
+        state.lastGeocodeTime = now;
+
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`,
+            { headers: { 'Accept-Language': 'en' } }
+          );
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          const addr = data.address || {};
+
+          const area =
+            addr.suburb ||
+            addr.neighbourhood ||
+            addr.village ||
+            addr.town ||
+            addr.city_district ||
+            addr.city ||
+            'Current Location';
+          const cityPart = addr.city || addr.state_district || addr.state || '';
+          state.city = cityPart && cityPart !== area ? `${area}, ${cityPart}` : area;
+          state.address = data.display_name || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+
+          wmCity.textContent = state.city;
+          wmAddress.textContent = state.address;
+
+          localStorage.setItem(
+            'snapgeo_last_addr',
+            JSON.stringify({ city: state.city, address: state.address })
+          );
+        } catch (err) {
+          // Graceful fallback to coordinates
+          if (state.city === 'Locating area...') {
+            state.city = 'GPS Location';
+            state.address = `Lat ${lat.toFixed(5)}, Lon ${lon.toFixed(5)}`;
+            wmCity.textContent = state.city;
+            wmAddress.textContent = state.address;
+          }
+        }
+      }
+
+      // ---------- GPS Tracking ----------
+      function startGPS() {
+        if (!navigator.geolocation) {
+          gpsPill.className = 'gps-pill error';
+          gpsStatusText.textContent = 'GPS: Off';
+          wmAddress.textContent = 'Geolocation not supported on this device';
+          return;
+        }
+
+        gpsPill.className = 'gps-pill searching';
+        gpsStatusText.textContent = 'GPS: Searching...';
+
+        if (state.watchId !== null) {
+          navigator.geolocation.clearWatch(state.watchId);
+        }
+
+        state.watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            const { latitude, longitude, accuracy } = pos.coords;
+            state.lat = latitude;
+            state.lon = longitude;
+            state.accuracy = Math.round(accuracy || 0);
+
+            gpsPill.className = 'gps-pill locked';
+            gpsStatusText.textContent = `GPS: Locked (±${state.accuracy}m)`;
+            wmCoords.textContent = `Lat: ${latitude.toFixed(6)}° | Lon: ${longitude.toFixed(6)}°`;
+
+            updateMiniMapTile(latitude, longitude);
+            reverseGeocode(latitude, longitude);
+          },
+          (err) => {
+            gpsPill.className = 'gps-pill error';
+            gpsStatusText.textContent = 'GPS: Off';
+            if (err.code === 1) {
+              wmAddress.textContent = 'Location permission denied. Enable GPS to stamp address.';
+            } else {
+              wmAddress.textContent = 'Unable to get GPS fix. Move near open sky.';
+            }
+          },
+          {
+            enableHighAccuracy: true,
+            maximumAge: 5000,
+            timeout: 15000
+          }
+        );
+      }
+
+      gpsPill.addEventListener('click', () => {
+        showToast('Refreshing GPS...');
+        startGPS();
+      });
+
+      // ---------- Canvas Text Wrap Helper ----------
+      function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+        const words = text.split(' ');
+        let line = '';
+        let linesDrawn = 0;
+
+        for (let i = 0; i < words.length; i++) {
+          const testLine = line + words[i] + ' ';
+          if (ctx.measureText(testLine).width > maxWidth && i > 0) {
+            ctx.fillText(line.trim(), x, y + linesDrawn * lineHeight);
+            line = words[i] + ' ';
+            linesDrawn++;
+            if (linesDrawn >= maxLines - 1) {
+              // Last allowed line: append ellipsis if needed
+              const remaining = words.slice(i).join(' ');
+              let clipped = remaining;
+              while (ctx.measureText(clipped + '…').width > maxWidth && clipped.length > 0) {
+                clipped = clipped.slice(0, -1);
+              }
+              ctx.fillText(clipped === remaining ? remaining : clipped + '…', x, y + linesDrawn * lineHeight);
+              return;
+            }
+          } else {
+            line = testLine;
+          }
+        }
+        if (line.trim()) {
+          ctx.fillText(line.trim(), x, y + linesDrawn * lineHeight);
+        }
+      }
+
+      // ---------- Capture Photo + Burn Exact Watermark ----------
+      function capturePhoto() {
+        const hasVideo = video.videoWidth > 0 && video.videoHeight > 0;
+        const w = hasVideo ? video.videoWidth : 1080;
+        const h = hasVideo ? video.videoHeight : 1440;
+
+        captureCanvas.width = w;
+        captureCanvas.height = h;
+        const ctx = captureCanvas.getContext('2d');
+
+        // Flash visual feedback
+        flashOverlay.classList.add('active');
+        setTimeout(() => flashOverlay.classList.remove('active'), 110);
+
+        // Draw live video frame (or dark fallback frame)
+        if (hasVideo) {
+          ctx.save();
+          if (state.facingMode === 'user') {
+            ctx.translate(w, 0);
+            ctx.scale(-1, 1);
+          }
+          ctx.drawImage(video, 0, 0, w, h);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Responsive watermark sizing based on image width
+        const scale = Math.max(1, w / 720);
+        const pad = Math.round(18 * scale);
+        const cardMargin = Math.round(20 * scale);
+        const cardX = cardMargin;
+        const cardW = w - cardMargin * 2;
+        const hasNote = Boolean(state.customNote && state.customNote.trim());
+        const showMap = state.stampStyle === 'full';
+        const cardH = Math.round((hasNote ? 168 : 142) * scale);
+        const cardY = h - cardH - cardMargin;
+
+        // Card Background
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 12, 16, 0.78)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = Math.max(1, Math.round(1.5 * scale));
+        roundRect(ctx, cardX, cardY, cardW, cardH, Math.round(16 * scale));
+        ctx.fill();
+        ctx.stroke();
+
+        // Optional Mini Map Thumbnail
+        let textX = cardX + pad;
+        if (showMap) {
+          const mapSize = cardH - pad * 2;
+          const mapX = cardX + pad;
+          const mapY = cardY + pad;
+
+          ctx.save();
+          roundRect(ctx, mapX, mapY, mapSize, mapSize, Math.round(10 * scale));
+          ctx.clip();
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(mapX, mapY, mapSize, mapSize);
+
+          if (state.mapTileLoaded && miniMapImg.complete) {
+            try {
+              ctx.drawImage(miniMapImg, mapX, mapY, mapSize, mapSize);
+            } catch (e) {
+              // Tainted canvas fallback ignored safely
+            }
+          }
+          // Pin dot in center of mini map
+          ctx.beginPath();
+          ctx.arc(mapX + mapSize / 2, mapY + mapSize / 2, Math.round(6 * scale), 0, Math.PI * 2);
+          ctx.fillStyle = '#ef4444';
+          ctx.fill();
+          ctx.lineWidth = Math.round(2 * scale);
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.restore();
+
+          textX = mapX + mapSize + Math.round(14 * scale);
+        }
+
+        const textW = cardX + cardW - textX - pad;
+        let curY = cardY + pad + Math.round(18 * scale);
+
+        // City / Area Title
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 ${Math.round(19 * scale)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.fillText(state.city, textX, curY, textW - Math.round(78 * scale));
+
+        // SnapGeo Badge
+        const badgeText = 'SnapGeo';
+        ctx.font = `700 ${Math.round(11 * scale)}px sans-serif`;
+        const bW = ctx.measureText(badgeText).width + Math.round(12 * scale);
+        const bH = Math.round(20 * scale);
+        const bX = cardX + cardW - pad - bW;
+        const bY = curY - Math.round(15 * scale);
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.22)';
+        roundRect(ctx, bX, bY, bW, bH, Math.round(5 * scale));
+        ctx.fill();
+        ctx.fillStyle = '#4ade80';
+        ctx.fillText(badgeText, bX + Math.round(6 * scale), bY + Math.round(14 * scale));
+
+        // Address (wrapped up to 2 lines)
+        curY += Math.round(22 * scale);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.font = `400 ${Math.round(13.5 * scale)}px sans-serif`;
+        wrapText(ctx, state.address, textX, curY, textW, Math.round(18 * scale), 2);
+
+        // Coordinates
+        curY += Math.round(42 * scale);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.font = `500 ${Math.round(13 * scale)}px monospace`;
+        const coordsStr =
+          state.lat !== null
+            ? `Lat: ${state.lat.toFixed(6)}° | Lon: ${state.lon.toFixed(6)}°`
+            : 'Lat: -- | Lon: --';
+        ctx.fillText(coordsStr, textX, curY, textW);
+
+        // Date & Time
+        curY += Math.round(20 * scale);
+        const dateTimeStr = getFormattedDateTime();
+        ctx.fillText(dateTimeStr, textX, curY, textW);
+
+        // Custom Note
+        if (hasNote) {
+          curY += Math.round(22 * scale);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = `600 ${Math.round(13.5 * scale)}px sans-serif`;
+          ctx.fillText('Note: ' + state.customNote.trim(), textX, curY, textW);
+        }
+        ctx.restore();
+
+        // Export JPEG & Download
+        const dataUrl = captureCanvas.toDataURL('image/jpeg', state.quality);
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        const filename = `SnapGeo_${stamp}.jpg`;
+
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        // Save to Session Gallery
+        state.photos.unshift({ url: dataUrl, filename, time: dateTimeStr });
+        updateGalleryUI();
+        showToast('Photo saved with GPS stamp!');
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      shutterBtn.addEventListener('click', capturePhoto);
+
+      // ---------- Gallery UI ----------
+      function updateGalleryUI() {
+        const count = state.photos.length;
+        galleryCountTitle.textContent = String(count);
+
+        if (count > 0) {
+          galleryIcon.style.display = 'none';
+          galleryThumb.style.display = 'block';
+          galleryThumb.src = state.photos[0].url;
+          galleryBadge.textContent = String(count);
+          galleryBadge.classList.add('visible');
+
+          galleryBody.innerHTML = '';
+          const grid = document.createElement('div');
+          grid.className = 'gallery-grid';
+
+          state.photos.forEach((p) => {
+            const item = document.createElement('div');
+            item.className = 'gallery-item';
+            item.innerHTML = `
+              <img src="${p.url}" alt="${p.filename}" />
+              <div class="gallery-item-footer">
+                <span>${p.time.split(',')[1] || p.time}</span>
+                <a class="dl-link" href="${p.url}" download="${p.filename}">Save</a>
+              </div>
+            `;
+            grid.appendChild(item);
+          });
+          galleryBody.appendChild(grid);
+        }
+      }
+
+      // ---------- Modal Controls ----------
+      settingsBtn.addEventListener('click', () => settingsModal.classList.add('open'));
+      galleryBtn.addEventListener('click', () => galleryModal.classList.add('open'));
+
+      document.querySelectorAll('[data-close]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.dataset.close).classList.remove('open');
+        });
+      });
+
+      document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) backdrop.classList.remove('open');
+        });
+      });
+
+      // ---------- Instant Boot ----------
+      loadCachedAddress();
+      applySettingsUI();
+      startCamera();
+      startGPS();
+    })();
+  </script>
+</body>
+</html>
