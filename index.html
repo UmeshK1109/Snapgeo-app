@@ -1485,6 +1485,534 @@
       startCamera();
       startGPS();
     })();
-  </script>
+  </script><script>
+(function () {
+  const CACHE_PREFIX = "snapgeo_geo_v1_";
+
+  function pickDetailedAddress(a = {}) {
+    const heading =
+      a.neighbourhood ||
+      a.suburb ||
+      a.residential ||
+      a.quarter ||
+      a.hamlet ||
+      a.road ||
+      a.village ||
+      a.town ||
+      a.city ||
+      "Current Area";
+
+    const parts = [
+      a.house_number,
+      a.road,
+      a.neighbourhood || a.suburb || a.residential,
+      a.city_district || a.state_district,
+      a.city || a.state,
+      a.postcode,
+      a.country
+    ].filter((v, i, arr) => v && arr.indexOf(v) === i);
+
+    return {
+      heading,
+      line2: parts.join(", "),
+      postcode: a.postcode || ""
+    };
+  }
+
+  window.snapgeoResolveAddress = async function (lat, lon) {
+    if (typeof lat !== "number" || typeof lon !== "number") {
+      return { heading: "Location unavailable", line2: "" };
+    }
+    const key = `${CACHE_PREFIX}${lat.toFixed(4)}_${lon.toFixed(4)}`;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) return JSON.parse(saved);
+    } catch (_) {}
+
+    try {
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`,
+        { headers: { Accept: "application/json" } }
+      );
+      if (r.ok) {
+        const j = await r.json();
+        const parsed = pickDetailedAddress(j.address || {});
+        if (parsed.line2) {
+          try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+          return parsed;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const r2 = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`
+      );
+      if (r2.ok) {
+        const d = await r2.json();
+        const admin = d.localityInfo?.administrative || [];
+        const heading =
+          d.locality ||
+          admin.find((x) => x.order >= 7)?.name ||
+          d.city ||
+          "Current Area";
+        const line2 = [d.locality, d.city, d.principalSubdivision, d.postcode]
+          .filter(Boolean)
+          .join(", ");
+        const parsed = { heading, line2, postcode: d.postcode || "" };
+        try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+        return parsed;
+      }
+    } catch (_) {}
+
+    return {
+      heading: `${lat.toFixed(5)}, ${lon.toFixed(5)}`,
+      line2: "GPS coordinates captured",
+      postcode: ""
+    };
+  };
+})();
+</script><script>
+(function () {
+  const CACHE_PREFIX = "snapgeo_geo_v1_";
+
+  function pickDetailedAddress(a = {}) {
+    const heading =
+      a.neighbourhood ||
+      a.suburb ||
+      a.residential ||
+      a.quarter ||
+      a.hamlet ||
+      a.road ||
+      a.village ||
+      a.town ||
+      a.city ||
+      "Current Area";
+
+    const parts = [
+      a.house_number,
+      a.road,
+      a.neighbourhood || a.suburb || a.residential,
+      a.city_district || a.state_district,
+      a.city || a.state,
+      a.postcode,
+      a.country
+    ].filter((v, i, arr) => v && arr.indexOf(v) === i);
+
+    return {
+      heading,
+      line2: parts.join(", "),
+      postcode: a.postcode || ""
+    };
+  }
+
+  window.snapgeoResolveAddress = async function (lat, lon) {
+    if (typeof lat !== "number" || typeof lon !== "number") {
+      return { heading: "Location unavailable", line2: "" };
+    }
+    const key = `${CACHE_PREFIX}${lat.toFixed(4)}_${lon.toFixed(4)}`;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) return JSON.parse(saved);
+    } catch (_) {}
+
+    try {
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`,
+        { headers: { Accept: "application/json" } }
+      );
+      if (r.ok) {
+        const j = await r.json();
+        const parsed = pickDetailedAddress(j.address || {});
+        if (parsed.line2) {
+          try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+          return parsed;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const r2 = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`
+      );
+      if (r2.ok) {
+        const d = await r2.json();
+        const admin = d.localityInfo?.administrative || [];
+        const heading =
+          d.locality ||
+          admin.find((x) => x.order >= 7)?.name ||
+          d.city ||
+          "Current Area";
+        const line2 = [d.locality, d.city, d.principalSubdivision, d.postcode]
+          .filter(Boolean)
+          .join(", ");
+        const parsed = { heading, line2, postcode: d.postcode || "" };
+        try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+        return parsed;
+      }
+    } catch (_) {}
+
+    return {
+      heading: `${lat.toFixed(5)}, ${lon.toFixed(5)}`,
+      line2: "GPS coordinates captured",
+      postcode: ""
+    };<script>
+(function () {
+  const CACHE_PREFIX = "snapgeo_geo_v1_";
+
+  function pickDetailedAddress(a = {}) {
+    const heading =
+      a.neighbourhood ||
+      a.suburb ||
+      a.residential ||
+      a.quarter ||
+      a.hamlet ||
+      a.road ||
+      a.village ||
+      a.town ||
+      a.city ||
+      "Current Area";
+
+    const parts = [
+      a.house_number,
+      a.road,
+      a.neighbourhood || a.suburb || a.residential,
+      a.city_district || a.state_district,
+      a.city || a.state,
+      a.postcode,
+      a.country
+    ].filter((v, i, arr) => v && arr.indexOf(v) === i);
+
+    return {
+      heading,
+      line2: parts.join(", "),
+      postcode: a.postcode || ""
+    };
+  }
+
+  window.snapgeoResolveAddress = async function (lat, lon) {
+    if (typeof lat !== "number" || typeof lon !== "number") {
+      return { heading: "Location unavailable", line2: "" };
+    }
+    const key = `${CACHE_PREFIX}${lat.toFixed(4)}_${lon.toFixed(4)}`;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) return JSON.parse(saved);
+    } catch (_) {}
+
+    try {
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`,
+        { headers: { Accept: "application/json" } }
+      );
+      if (r.ok) {
+        const j = await r.json();
+        const parsed = pickDetailedAddress(j.address || {});
+        if (parsed.line2) {
+          try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+          return parsed;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const r2 = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`
+      );
+      if (r2.ok) {
+        const d = await r2.json();
+        const admin = d.localityInfo?.administrative || [];
+        const heading =
+          d.locality ||
+          admin.find((x) => x.order >= 7)?.name ||
+          d.city ||
+          "Current Area";
+        const line2 = [d.locality, d.city, d.principalSubdivision, d.postcode]
+          .filter(Boolean)
+          .join(", ");
+        const parsed = { heading, line2, postcode: d.postcode || "" };
+        try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+        return parsed;
+      }
+    } catch (_) {}
+
+    return {
+      heading: `${lat.toFixed(5)}, ${lon.toFixed(5)}`,
+      line2: "GPS coordinates captured",
+      postcode: ""
+    };
+  };<script>
+(function () {
+  const CACHE_PREFIX = "snapgeo_geo_v1_";
+
+  function pickDetailedAddress(a = {}) {
+    const heading =
+      a.neighbourhood ||
+      a.suburb ||
+      a.residential ||
+      a.quarter ||
+      a.hamlet ||
+      a.road ||
+      a.village ||
+      a.town ||
+      a.city ||
+      "Current Area";
+
+    const parts = [
+      a.house_number,
+      a.road,
+      a.neighbourhood || a.suburb || a.residential,
+      a.city_district || a.state_district,
+      a.city || a.state,
+      a.postcode,
+      a.country
+    ].filter((v, i, arr) => v && arr.indexOf(v) === i);
+
+    return {
+      heading,
+      line2: parts.join(", "),
+      postcode: a.postcode || ""
+    };
+  }
+
+  window.snapgeoResolveAddress = async function (lat, lon) {
+    if (typeof lat !== "number" || typeof lon !== "number") {
+      return { heading: "Location unavailable", line2: "" };
+    }
+    const key = `${CACHE_PREFIX}${lat.toFixed(4)}_${lon.toFixed(4)}`;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) return JSON.parse(saved);
+    } catch (_) {}
+
+    try {
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`,
+        { headers: { Accept: "application/json" } }
+      );
+      if (r.ok) {
+        const j = await r.json();
+        const parsed = pickDetailedAddress(j.address || {});
+        if (parsed.line2) {
+          try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+          return parsed;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const r2 = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`
+      );
+      if (r2.ok) {
+        const d = await r2.json();
+        const admin = d.localityInfo?.administrative || [];
+        const heading =
+          d.locality ||
+          admin.find((x) => x.order >= 7)?.name ||
+          d.city ||
+          "Current Area";
+        const line2 = [d.locality, d.city, d.principalSubdivision, d.postcode]
+          .filter(Boolean)
+          .join(", ");
+        const parsed = { heading, line2, postcode: d.postcode || "" };
+        try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+        return parsed;
+      }
+    } catch (_) {}
+
+    return {
+      heading: `${lat.toFixed(5)}, ${lon.toFixed(5)}`,
+      line2: "GPS coordinates captured",
+      postcode: ""
+    };
+  };
+})();
+</script>
+<script>
+(function () {
+  const CACHE_PREFIX = "snapgeo_geo_v1_";
+
+  function pickDetailedAddress(a = {}) {
+    const heading =
+      a.neighbourhood ||
+      a.suburb ||
+      a.residential ||
+      a.quarter ||
+      a.hamlet ||
+      a.road ||
+      a.village ||
+      a.town ||
+      a.city ||
+      "Current Area";
+
+    const parts = [
+      a.house_number,
+      a.road,
+      a.neighbourhood || a.suburb || a.residential,
+      a.city_district || a.state_district,
+      a.city || a.state,
+      a.postcode,
+      a.country
+    ].filter((v, i, arr) => v && arr.indexOf(v) === i);
+
+    return {
+      heading,
+      line2: parts.join(", "),
+      postcode: a.postcode || ""
+    };
+  }
+
+  window.snapgeoResolveAddress = async function (lat, lon) {
+    if (typeof lat !== "number" || typeof lon !== "number") {
+      return { heading: "Location unavailable", line2: "" };
+    }
+    const key = `${CACHE_PREFIX}${lat.toFixed(4)}_${lon.toFixed(4)}`;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) return JSON.parse(saved);
+    } catch (_) {}
+
+    try {
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`,
+        { headers: { Accept: "application/json" } }
+      );
+      if (r.ok) {
+        const j = await r.json();
+        const parsed = pickDetailedAddress(j.address || {});
+        if (parsed.line2) {
+          try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+          return parsed;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const r2 = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`
+      );
+      if (r2.ok) {
+        const d = await r2.json();
+        const admin = d.localityInfo?.administrative || [];
+        const heading =
+          d.locality ||
+          admin.find((x) => x.order >= 7)?.name ||
+          d.city ||
+          "Current Area";
+        const line2 = [d.locality, d.city, d.principalSubdivision, d.postcode]
+          .filter(Boolean)
+          .join(", ");
+        const parsed = { heading, line2, postcode: d.postcode || "" };
+        try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+        return parsed;
+      }
+    } catch (_) {}
+
+    return {
+      heading: `${lat.toFixed(5)}, ${lon.toFixed(5)}`,
+      line2: "GPS coordinates captured",
+      postcode: ""
+    };
+  };
+})();
+</script>
+<script>
+(function () {
+  const CACHE_PREFIX = "snapgeo_geo_v1_";
+
+  function pickDetailedAddress(a = {}) {
+    const heading =
+      a.neighbourhood ||
+      a.suburb ||
+      a.residential ||
+      a.quarter ||
+      a.hamlet ||
+      a.road ||
+      a.village ||
+      a.town ||
+      a.city ||
+      "Current Area";
+
+    const parts = [
+      a.house_number,
+      a.road,
+      a.neighbourhood || a.suburb || a.residential,
+      a.city_district || a.state_district,
+      a.city || a.state,
+      a.postcode,
+      a.country
+    ].filter((v, i, arr) => v && arr.indexOf(v) === i);
+
+    return {
+      heading,
+      line2: parts.join(", "),
+      postcode: a.postcode || ""
+    };
+  }
+
+  window.snapgeoResolveAddress = async function (lat, lon) {
+    if (typeof lat !== "number" || typeof lon !== "number") {
+      return { heading: "Location unavailable", line2: "" };
+    }
+    const key = `${CACHE_PREFIX}${lat.toFixed(4)}_${lon.toFixed(4)}`;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) return JSON.parse(saved);
+    } catch (_) {}
+
+    try {
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`,
+        { headers: { Accept: "application/json" } }
+      );
+      if (r.ok) {
+        const j = await r.json();
+        const parsed = pickDetailedAddress(j.address || {});
+        if (parsed.line2) {
+          try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+          return parsed;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const r2 = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`
+      );
+      if (r2.ok) {
+        const d = await r2.json();
+        const admin = d.localityInfo?.administrative || [];
+        const heading =
+          d.locality ||
+          admin.find((x) => x.order >= 7)?.name ||
+          d.city ||
+          "Current Area";
+        const line2 = [d.locality, d.city, d.principalSubdivision, d.postcode]
+          .filter(Boolean)
+          .join(", ");
+        const parsed = { heading, line2, postcode: d.postcode || "" };
+        try { localStorage.setItem(key, JSON.stringify(parsed)); } catch (_) {}
+        return parsed;
+      }
+    } catch (_) {}
+
+    return {
+      heading: `${lat.toFixed(5)}, ${lon.toFixed(5)}`,
+      line2: "GPS coordinates captured",
+      postcode: ""
+    };
+  };
+})();
+</script>
+
+})();
+</script>
+
+  };
+})();
+</script>
+
+
 </body>
 </html>
